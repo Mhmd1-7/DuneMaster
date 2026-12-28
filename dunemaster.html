@@ -648,6 +648,7 @@ body.touch-on .nitro{width:140px;margin:-12px auto 14px}
       <button class="btn" data-act="gift">Gift card<span class="k">enter code</span></button>
       <button class="btn" data-act="settings">Settings</button>
       <button class="btn" data-act="help">Controls</button>
+      <button class="btn" data-act="updates">Updates<span class="k">what's new</span></button>
       <div class="menu-foot">Drag the showroom to spin the car.</div>
     </div>
   </div>
@@ -788,6 +789,15 @@ body.touch-on .nitro{width:140px;margin:-12px auto 14px}
     </div>
     <div class="g-list panel" id="st-cars"></div>
     <div class="g-info panel" id="st-body"></div>
+  </div>
+
+  <!-- ================= Updates ================= -->
+  <div id="updates" class="screen dlg-wrap hidden">
+    <div class="dlg panel fade-in" style="width:min(520px,100%)">
+      <h2>Updates</h2>
+      <div id="updates-list" style="display:grid;gap:12px;max-height:60vh;overflow-y:auto"></div>
+      <button class="btn" data-act="back" style="justify-content:center">Back</button>
+    </div>
   </div>
 
   <!-- ================= Replay missions ================= -->
@@ -3064,11 +3074,12 @@ window.__initGame = function () {
         const cv = wh.wasContact ? (wh.x - wh.xPrev) / dt : 0;
         wh.compVel = cv;
         let f = wh.F0 + wh.k * (wh.x - this.droop);
-        f += cv > 0 ? wh.cB * cv : wh.cR * cv;
+        const cvC = clamp(cv, -2.5, 2.5);          // cap damper speed so one-frame ground steps can't spike the force
+        f += cvC > 0 ? wh.cB * cvC : wh.cR * cvC;
         const bs = sMaxW - 0.025;
         // bump stop; over-travel may only build up gradually, so sliding over a ledge edge can't fire the car upwards
-        wh.ov = Math.min(Math.max(0, xRaw - bs), (wh.wasContact ? wh.ov || 0 : 0) + 0.05);
-        if (wh.ov > 0) f += wh.k * (this.landT > 0 ? 5 : 9) * wh.ov + wh.cB * (this.landT > 0 ? 1.5 : 3) * Math.max(0, cv);
+        wh.ov = Math.min(Math.max(0, xRaw - bs), (wh.wasContact ? wh.ov || 0 : 0) + 0.004);   // stop engages over ~0.1 s, not in one frame
+        if (wh.ov > 0) f += wh.k * (this.landT > 0 ? 3 : 4) * wh.ov + wh.cB * (this.landT > 0 ? 1.5 : 3) * Math.max(0, cvC);
         wh.load = Math.max(0, f);
       }
       // touchdown after a jump: soften the hit so one wheel landing first can't flip the car
@@ -10396,7 +10407,7 @@ window.__initGame = function () {
   }
 
   /* ---------------- screens & navigation ---------------- */
-  const SCREENS = ['menu', 'garage', 'maps', 'settings', 'gift', 'replay', 'help', 'pause', 'loading', 'race', 'results', 'parkour', 'pkres', 'store'];
+  const SCREENS = ['menu', 'garage', 'maps', 'settings', 'gift', 'replay', 'help', 'updates', 'pause', 'loading', 'race', 'results', 'parkour', 'pkres', 'store'];
   let mode = 'splash', stack = [], bgWorld = false, stillDirty = true, firstDrive = true;
   function go(next, push = true) {
     if (next === mode) return;
@@ -10426,7 +10437,33 @@ window.__initGame = function () {
     requestAnimationFrame(layoutShowroom);
   }
   function back() { go(stack.pop() || (world && bgWorld ? 'pause' : 'menu'), false); }
-  const roomVisible = () => mode === 'menu' || mode === 'garage' || mode === 'store' || ((mode === 'maps' || mode === 'settings' || mode === 'help' || mode === 'race' || mode === 'parkour') && !(bgWorld && world && player));
+
+  /* ---------------- updates: newest first. Add each new release at the top of this list. ---------------- */
+  const UPDATES = [
+    { date: '2026-12-28', title: 'Smoother suspension and better audio', items: [
+      'Small bumps no longer launch the car. The bump stop now engages gently instead of kicking the body upward.',
+      'Car sounds are 30% quieter, and 50% quieter again while a character is speaking.',
+      'Horn is quieter.',
+      'Arabic voice lines for the story characters and the shop.'
+    ] },
+    { date: '2026-12-28', title: 'Updates page', items: ['The Updates button on the main menu shows this list.'] }
+  ];
+  function openUpdates() {
+    const box = $('#updates-list'); box.textContent = '';
+    for (const u of UPDATES) {
+      const card = document.createElement('div');
+      card.style.cssText = 'border:1px solid rgba(255,217,138,.25);border-radius:10px;padding:10px 12px';
+      const head = document.createElement('div');
+      head.style.cssText = 'display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:6px';
+      const t = document.createElement('b'); t.textContent = u.title;
+      const d = document.createElement('small'); d.style.color = 'var(--muted)'; d.textContent = u.date;
+      head.append(t, d); card.appendChild(head);
+      const ul = document.createElement('ul'); ul.style.cssText = 'margin:0;padding-left:18px;font-size:14px;line-height:1.5';
+      for (const it of u.items) { const li = document.createElement('li'); li.textContent = it; ul.appendChild(li); }
+      card.appendChild(ul); box.appendChild(card);
+    }
+  }
+  const roomVisible = () => mode === 'menu' || mode === 'garage' || mode === 'store' || ((mode === 'maps' || mode === 'settings' || mode === 'help' || mode === 'updates' || mode === 'race' || mode === 'parkour') && !(bgWorld && world && player));
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
   function refreshMenu() { $('#m-car').textContent = CAR_BY_ID[S.car].name; $('#m-map').textContent = MAP_NAMES[S.map] + ' · ' + TIMES[S.tod].label; updateCash(); }
 
@@ -10507,6 +10544,7 @@ window.__initGame = function () {
       case 'replay': openReplay(); go('replay'); break;
       case 'redeem': redeemGift(); break;
       case 'help': go('help'); break;
+      case 'updates': openUpdates(); go('updates'); break;
       case 'back': back(); break;
       case 'resume': go('drive', false); break;
       case 'menu': go('menu'); break;
