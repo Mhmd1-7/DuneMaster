@@ -1531,9 +1531,11 @@ window.__initGame = function () {
     matte: { metalness: 0.0, roughness: 0.58 }
   };
   /* NPC cars get a random paint every time they are built: any hue, a usable saturation and lightness, and one of the four finishes */
+  /* Colours for AI rivals and parked cars on the maps: one of these at random, so no single colour dominates. */
+  const BOT_PAINTS = ['#f1efe8', '#b9bec4', '#8d9296', '#4b5056', '#16181c', '#74172f', '#a3141f', '#1d3e9a',
+    '#1d2a44', '#4d5d45', '#c8a575', '#d8c9a8', '#e2622b', '#e3c63a', '#2f6a6a', '#8a6a3a'];
   function randomBotPaint() {
-    const c = new THREE.Color().setHSL(Math.random(), 0.35 + Math.random() * 0.6, 0.14 + Math.random() * 0.5);
-    return { hex: '#' + c.getHexString(), f: ['gloss', 'metal', 'pearl', 'matte'][Math.floor(Math.random() * 4)] };
+    return { hex: BOT_PAINTS[Math.floor(Math.random() * BOT_PAINTS.length)], f: ['gloss', 'metal', 'pearl', 'matte'][Math.floor(Math.random() * 4)] };
   }
   const CATS = { cn: 'Chinese', jp: 'Japanese', us: 'American', eu: 'European' };
 
@@ -10446,6 +10448,7 @@ window.__initGame = function () {
       'Horn is quieter.',
       'Arabic voice lines for the story characters and the shop.'
     ] },
+    { date: '2026-12-28', title: 'Traffic colours', items: ['AI rivals and parked cars on the maps now come in a wider mix of colours.'] },
     { date: '2026-12-28', title: 'Updates page', items: ['The Updates button on the main menu shows this list.'] }
   ];
   function openUpdates() {
